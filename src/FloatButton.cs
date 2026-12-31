@@ -510,17 +510,28 @@ namespace TypelessFloat
 
         public MicWatcher()
         {
+            Refresh();
+        }
+
+        public bool Refresh()
+        {
+            bool added = false;
             try
             {
                 using (RegistryKey baseKey = Registry.CurrentUser.OpenSubKey(BasePath))
                 {
-                    if (baseKey == null) return;
+                    if (baseKey == null) return false;
                     string[] names = baseKey.GetSubKeyNames();
                     for (int i = 0; i < names.Length; i++)
                     {
                         if (names[i].EndsWith("#Typeless.exe", StringComparison.OrdinalIgnoreCase))
                         {
-                            subKeys.Add(BasePath + "\\" + names[i]);
+                            string full = BasePath + "\\" + names[i];
+                            if (!ContainsKey(full))
+                            {
+                                subKeys.Add(full);
+                                added = true;
+                            }
                         }
                     }
                 }
@@ -528,6 +539,16 @@ namespace TypelessFloat
             catch
             {
             }
+            return added;
+        }
+
+        private bool ContainsKey(string path)
+        {
+            for (int i = 0; i < subKeys.Count; i++)
+            {
+                if (string.Equals(subKeys[i], path, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
         }
 
         public bool Available
@@ -641,7 +662,8 @@ namespace TypelessFloat
         private readonly string modeFile;
         private readonly string logFile;
         private readonly MicWatcher micWatcher;
-        private readonly bool micFeedback;
+        private bool micFeedback;
+        private DateTime nextMicRescan;
 
         private WorkMode mode = WorkMode.Dictation;
         private WorkMode? pendingMode;
@@ -1033,6 +1055,21 @@ namespace TypelessFloat
             Render();
         }
 
+        private void RefreshMicFeedback(string reason)
+        {
+            bool wasAvailable = micFeedback;
+            bool added = micWatcher.Refresh();
+            micFeedback = micWatcher.Available;
+            if (!wasAvailable && micFeedback)
+            {
+                Log("mic feedback enabled (" + reason + ", " + micWatcher.KeyCount + " keys)");
+            }
+            else if (added && micFeedback)
+            {
+                Log("mic feedback updated (" + reason + ", " + micWatcher.KeyCount + " keys)");
+            }
+        }
+
         private void StartSession()
         {
             ShortcutSpec current = ShortcutFor(mode);
@@ -1052,6 +1089,8 @@ namespace TypelessFloat
                 Warn("请先松开正在按住的快捷键");
                 return;
             }
+
+            RefreshMicFeedback("start");
 
             DateTime now = DateTime.UtcNow;
             if (micFeedback && micWatcher.Read() == MicStatus.Active)
@@ -1089,6 +1128,7 @@ namespace TypelessFloat
             else
             {
                 phase = SessionPhase.Active;
+                nextMicRescan = now.AddMilliseconds(500);
             }
             timer.Start();
             Log("tap start (" + ModeLabel(mode) + "): " + current.Raw + (micFeedback ? " (verify)" : ""));
@@ -1098,6 +1138,7 @@ namespace TypelessFloat
         private void StopSession()
         {
             if (phase != SessionPhase.Active) return;
+            if (!micFeedback) RefreshMicFeedback("stop");
             ShortcutSpec current = SessionShortcut;
             if (current == null)
             {
@@ -1149,6 +1190,12 @@ namespace TypelessFloat
 
             if (phase == SessionPhase.Starting)
             {
+                if (status != MicStatus.Active && now >= phaseDeadline)
+                {
+                    RefreshMicFeedback("start verify");
+                    status = micWatcher.Read();
+                }
+
                 if (status == MicStatus.Active)
                 {
                     phase = SessionPhase.Active;
@@ -1236,6 +1283,7 @@ namespace TypelessFloat
             exitStopSent = true;
             try
             {
+                if (!micFeedback) RefreshMicFeedback("exit");
                 ShortcutSpec current = SessionShortcut;
                 if (current == null) return;
                 bool shouldTap = !micFeedback || micWatcher.Read() == MicStatus.Active;
@@ -1264,6 +1312,7 @@ namespace TypelessFloat
             exitStopSent = true;
             try
             {
+                if (!micFeedback) RefreshMicFeedback("shutdown");
                 ShortcutSpec current = SessionShortcut;
                 if (current == null) return;
                 bool shouldTap = micFeedback
@@ -1289,6 +1338,13 @@ namespace TypelessFloat
         private void OnTimerTick(object sender, EventArgs e)
         {
             DateTime now = DateTime.UtcNow;
+            if (!micFeedback && phase != SessionPhase.Idle && now >= nextMicRescan)
+            {
+                nextMicRescan = now.AddMilliseconds(1000);
+                RefreshMicFeedback("active poll");
+                if (micFeedback) nextMicPoll = now;
+            }
+
             if (micFeedback && phase != SessionPhase.Idle && now >= nextMicPoll)
             {
                 nextMicPoll = now.AddMilliseconds(250);
