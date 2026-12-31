@@ -1,0 +1,14 @@
+# Compiled binaries & OS/cache artifacts
+*.exe
+._cache_*
+*.bak
+*.log
+*.pdb
+
+# IDE & build folders
+.vs/
+bin/
+obj/
+*.user
+Thumbs.db
+Desktop.ini
