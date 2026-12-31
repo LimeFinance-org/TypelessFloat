@@ -1,51 +1,53 @@
 # TypelessFloat
 
-轻量级 Windows 桌面悬浮按钮，为 **Typeless** 提供不抢焦点的点击式语音控制与多模式快速切换。零第三方依赖，仅依赖系统自带的 `.NET Framework 4.x` 即可一键编译为单文件可执行程序。
+**English** | [简体中文](./README.zh-CN.md)
 
-## 核心特性
+A lightweight, non-activating Windows desktop floating button for **Typeless** with one-click voice control and instant multi-mode switching. Zero external dependencies — compiles into a single self-contained executable using Windows' built-in `.NET Framework 4.x` compiler.
 
-- **不抢占输入框焦点**：基于 `WS_EX_NOACTIVATE` + `UpdateLayeredWindow` 透明分层窗口实现，点击悬浮球时键盘光标保持留在原输入窗口中，且透明边缘自动点击穿透。
-- **三种模式右键一键切换**（自动从 `%AppData%\Typeless.exe\app-settings.json` 同步快捷键）：
-  - **听写模式**（`dictationMode`，默认 `Ctrl + Alt`）：青柠绿图标
-  - **翻译模式**（`translationMode`，默认 `右 Alt + 右 Shift`）：天蓝色图标 + `译` 角标
-  - **询问任何问题**（`askAnythingMode`，默认 `右 Alt + Space`）：紫罗兰图标 + `问` 角标
-- **麦克风状态闭环同步**：读取 Windows 麦克风隐私状态注册表实时确认 Typeless 是否真正开始/结束录音，支持超时自动重试一次、外部快捷键停止同步及 10 分钟防忘关自动停止。
-- **右侧扩展修饰键精准模拟**：通过 `MapVirtualKey(..., MAPVK_VK_TO_VSC_EX)` 正确附带 `KEYEVENTF_EXTENDEDKEY`，准确触发 `RightAlt` / `RightCtrl` 等右侧组合键。
-- **右键实用工具**：
-  - 重新读取 Typeless 快捷键
-  - **跳过新手配置**：一键关闭 Typeless、将本地 `app-onboarding.json` 标记为已完成（并自动备份原文件）后重启 Typeless，适合切换新账号时免重复走引导页。
-- **多屏高 DPI 与记忆状态**：支持 `PerMonitorV2` 缩放、自由拖动贴边限位，自动保存悬浮位置与当前模式至 `%AppData%\TypelessFloat\`。
+## Features
 
-## 使用方法
+- **Never steals input focus**: Built with `WS_EX_NOACTIVATE` and `UpdateLayeredWindow` per-pixel alpha rendering, so your text cursor stays in the active app while transparent edges pass clicks through.
+- **Right-click mode switching** (automatically synced from `%AppData%\Typeless.exe\app-settings.json`):
+  - **Dictation** (`dictationMode`, default `Ctrl + Alt`): Lime-green icon
+  - **Translation** (`translationMode`, default `Right Alt + Right Shift`): Sky-blue icon with `译` badge
+  - **Ask Anything** (`askAnythingMode`, default `Right Alt + Space`): Violet icon with `问` badge
+- **Closed-loop microphone sync**: Reads Windows microphone privacy registry status to verify that Typeless actually started/stopped recording, with automatic 1x retry on timeout, external hotkey stop sync, and a 10-minute auto-stop safeguard.
+- **Accurate right-side modifier simulation**: Uses `MapVirtualKey(..., MAPVK_VK_TO_VSC_EX)` with `KEYEVENTF_EXTENDEDKEY` so `RightAlt`, `RightCtrl`, and modifier+key combos like `RightAlt + Space` trigger reliably.
+- **Right-click utilities**:
+  - Reload Typeless shortcuts on demand
+  - **Skip Onboarding (`跳过新手配置`)**: Cleanly closes Typeless, backs up and updates local `app-onboarding.json` to completed, and relaunches Typeless — handy when switching to a fresh account.
+- **Per-monitor High DPI & persistent state**: `PerMonitorV2` aware, free dragging with screen-edge clamping, and automatic persistence of window position and active mode in `%AppData%\TypelessFloat\`.
 
-### 方式一：直接下载运行
-前往本仓库右侧的 **[Releases](../../releases)** 页面下载最新版 `TypelessFloat.exe`，双击运行即可：
-- **左键单击**：开始 / 结束当前模式的语音输入（录音时图标平滑放大）
-- **左键拖动**：自由调整悬浮球位置
-- **右键单击**：切换听写 / 翻译 / 询问模式、重载快捷键、跳过新手配置或退出
+## Usage
 
-### 方式二：从源码自行编译
-无需安装 Visual Studio，在 Windows 10/11 上直接运行根目录的构建脚本即可（调用系统自带 `.NET Framework 4.x` 的 `csc.exe`）：
+### Option 1: Download Prebuilt Binary
+Download the latest `TypelessFloat.exe` from the **[Releases](../../releases)** page and double-click to run:
+- **Left click**: Start / stop voice input for the active mode (the button smoothly scales up while active)
+- **Left drag**: Move the floating button anywhere on screen
+- **Right click**: Switch between Dictation / Translation / Ask Anything, reload shortcuts, skip onboarding, or exit
+
+### Option 2: Build from Source
+No Visual Studio required. On Windows 10/11, simply run the build script in the repository root (uses the built-in `.NET Framework 4.x` `csc.exe`):
 
 ```bat
 build.bat
 ```
 
-编译完成后会在当前目录生成单文件 `TypelessFloat.exe`。
+This produces a standalone `TypelessFloat.exe` in the same folder.
 
-## 项目结构
+## Project Structure
 
 ```text
-├── build.bat            # .NET Framework 4.x 一键单文件编译脚本
+├── build.bat            # One-click .NET Framework 4.x single-file build script
 ├── src/
-│   ├── FloatButton.cs   # 核心实现（悬浮窗、快捷键同步、状态机、三模式图标渲染、跳过引导）
-│   └── app.manifest     # PerMonitorV2 DPI 感知与权限清单
+│   ├── FloatButton.cs   # Core app (floating window, shortcut sync, state machine, 3-mode rendering, skip onboarding)
+│   └── app.manifest     # PerMonitorV2 DPI awareness and execution level manifest
 └── assets/
-    ├── button.png       # 悬浮按钮底图（内嵌编译为资源）
-    └── app.ico          # 应用图标
+    ├── button.png       # Floating button artwork (embedded as a manifest resource)
+    └── app.ico          # Application icon
 ```
 
-## 注意事项
+## Notes
 
-- 需先安装并运行 Windows 版 **Typeless**，且快捷键需为“单击开始 / 再按结束”的切换方式（不支持硬件 `Fn` 键）。
-- 默认以普通用户权限（`asInvoker`）运行；如果当前前台窗口或 Typeless 以管理员权限运行，Windows UIPI 会拦截模拟按键。
+- Requires **Typeless** for Windows to be installed and running, with toggle-style shortcuts (press once to start, press again to stop; hardware `Fn` keys are not supported).
+- Runs with standard user privileges (`asInvoker`). If the foreground window or Typeless runs as Administrator, Windows UIPI will block simulated keystrokes.
