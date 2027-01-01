@@ -9,27 +9,28 @@ use windows::Win32::Graphics::Gdi::{
     HBITMAP, HDC, HGDIOBJ,
 };
 use windows::Win32::Graphics::GdiPlus::{
-    CompositingModeSourceOver, CompositingQualityHighQuality, FillModeAlternate, FontStyleBold,
-    FontStyleRegular, GdipAddPathEllipse, GdipAddPathLine, GdipAddPathString,
-    GdipBitmapUnlockBits, GdipCloneBitmapAreaI, GdipCreateBitmapFromScan0, GdipCreateFont,
-    GdipCreateFontFamilyFromName, GdipCreateFromHDC, GdipCreateLineBrushFromRect,
-    GdipCreatePath, GdipCreatePathGradientFromPath, GdipCreatePen1, GdipCreateSolidFill,
-    GdipCreateStringFormat, GdipDeleteBrush, GdipDeleteFont, GdipDeleteFontFamily,
-    GdipDeleteGraphics, GdipDeleteMatrix, GdipDeletePath, GdipDeletePen, GdipDeleteStringFormat,
-    GdipDisposeImage, GdipDrawArc, GdipDrawEllipse, GdipDrawImageRect, GdipDrawPath,
-    GdipDrawString, GdipFillEllipse, GdipFillPath, GdipGetGenericFontFamilySansSerif,
+    CompositingModeSourceOver, CompositingQualityHighQuality, DashCapRound, FillModeAlternate,
+    FontStyleBold, FontStyleRegular, GdipAddPathArc, GdipAddPathEllipse, GdipAddPathLine,
+    GdipAddPathString, GdipClosePathFigure, GdipCreateBitmapFromScan0, GdipCreateFont,
+    GdipCreateFontFamilyFromName, GdipCreateFromHDC, GdipCreateImageAttributes,
+    GdipCreateLineBrushFromRect, GdipCreateMatrix, GdipCreatePath, GdipCreatePathGradientFromPath,
+    GdipCreatePen1, GdipCreateSolidFill, GdipCreateStringFormat, GdipDeleteBrush, GdipDeleteFont,
+    GdipDeleteFontFamily, GdipDeleteGraphics, GdipDeleteMatrix, GdipDeletePath, GdipDeletePen,
+    GdipDeleteStringFormat, GdipDisposeImage, GdipDisposeImageAttributes, GdipDrawArc,
+    GdipDrawEllipse, GdipDrawImageRectRect, GdipDrawPath, GdipDrawString, GdipFillEllipse,
+    GdipFillPath, GdipGetGenericFontFamilySansSerif, GdipGetImageGraphicsContext,
     GdipGetPathWorldBounds, GdipGraphicsClear, GdipMeasureString, GdipScaleWorldTransform,
-    GdipSetCompositingMode, GdipSetCompositingQuality, GdipSetInterpolationMode,
-    GdipSetPenLineCap197819, GdipSetPathGradientCenterColor, GdipSetPathGradientFocusScales,
-    GdipSetPathGradientSurroundColorsWithCount, GdipSetPixelOffsetMode, GdipSetSmoothingMode,
-    GdipSetStringFormatAlign, GdipSetStringFormatLineAlign, GdipSetTextRenderingHint,
-    GdipTransformPath, GdipTranslateMatrix, GdiplusShutdown, GdiplusStartup, GdiplusStartupInput,
-    GpBitmap, GpBrush, GpFont, GpFontFamily, GpGraphics, GpLineGradient, Matrix, GpPath,
-    GpPathGradient, GpPen, GpSolidFill, GpStringFormat, InterpolationModeHighQualityBicubic,
-    LineCapRound, LinearGradientModeVertical, MatrixOrderAppend, MatrixOrderPrepend,
-    PixelOffsetModeHighQuality, RectF, SmoothingModeAntiAlias, StringAlignmentCenter,
-    StringAlignmentNear, TextRenderingHintAntiAliasGridFit, UnitPixel, WrapModeTileFlipXY,
-    GdipCreateMatrix,
+    GdipSetCompositingMode, GdipSetCompositingQuality, GdipSetImageAttributesWrapMode,
+    GdipSetInterpolationMode, GdipSetPathGradientCenterColor, GdipSetPathGradientFocusScales,
+    GdipSetPathGradientSurroundColorsWithCount, GdipSetPenLineCap197819, GdipSetPixelOffsetMode,
+    GdipSetSmoothingMode, GdipSetStringFormatAlign, GdipSetStringFormatLineAlign,
+    GdipSetTextRenderingHint, GdipTransformPath, GdipTranslateMatrix, GdiplusShutdown,
+    GdiplusStartup, GdiplusStartupInput, GpBitmap, GpBrush, GpFont, GpFontFamily, GpGraphics,
+    GpImageAttributes, GpLineGradient, GpPath, GpPathGradient, GpPen, GpSolidFill, GpStringFormat,
+    InterpolationModeHighQualityBicubic, LineCapRound, LinearGradientModeVertical, Matrix,
+    MatrixOrderAppend, MatrixOrderPrepend, PixelOffsetModeHighQuality, RectF,
+    SmoothingModeAntiAlias, StringAlignmentCenter, StringAlignmentNear,
+    TextRenderingHintAntiAliasGridFit, UnitPixel, WrapModeTileFlipXY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{UpdateLayeredWindow, ULW_ALPHA};
 
@@ -37,8 +38,8 @@ use crate::config::WorkMode;
 
 const BUTTON_PNG_BYTES: &[u8] = include_bytes!("../assets/button.png");
 
-/// PixelFormat32bppPARGB = (11 | (32 << 8) | 0x00040000 | 0x00080000 | 0x00020000) = 0xE200B
-const PIXEL_FORMAT_32BPP_ARGB: i32 = 0x0026_200A;
+/// PixelFormat32bppPARGB = (11 | (32 << 8) | 0x00040000 | 0x00080000 | 0x00020000) = 0x000E200B
+const PIXEL_FORMAT_32BPP_PARGB: i32 = 0x000E_200B;
 
 pub struct GdiplusGuard {
     token: usize,
@@ -106,8 +107,7 @@ impl LayeredSurface {
             };
 
             let mut bits: *mut std::ffi::c_void = ptr::null_mut();
-            let hbmp = CreateDIBSection(mem_dc, &bmi, DIB_RGB_COLORS, &mut bits, None, 0)
-                .ok()?;
+            let hbmp = CreateDIBSection(mem_dc, &bmi, DIB_RGB_COLORS, &mut bits, None, 0).ok()?;
             if hbmp.is_invalid() || bits.is_null() {
                 let _ = DeleteDC(mem_dc);
                 return None;
@@ -128,6 +128,33 @@ impl LayeredSurface {
         let len = (self.width as usize) * (self.height as usize) * 4;
         unsafe {
             ptr::write_bytes(self.bits, 0, len);
+        }
+    }
+
+    /// Renders directly into a true `PixelFormat32bppPARGB` GDI+ bitmap backed by `self.bits`,
+    /// preserving full premultiplied alpha anti-aliasing and smooth shadows for `UpdateLayeredWindow`.
+    pub fn with_graphics<F: FnOnce(*mut GpGraphics)>(&mut self, scale: f32, draw: F) {
+        self.clear();
+        unsafe {
+            let mut target_bmp: *mut GpBitmap = ptr::null_mut();
+            let status = GdipCreateBitmapFromScan0(
+                self.width,
+                self.height,
+                self.width * 4,
+                PIXEL_FORMAT_32BPP_PARGB,
+                Some(self.bits as *const u8),
+                &mut target_bmp,
+            );
+            if status.0 != 0 || target_bmp.is_null() {
+                return;
+            }
+            let mut g: *mut GpGraphics = ptr::null_mut();
+            if GdipGetImageGraphicsContext(target_bmp as *mut _, &mut g).0 == 0 && !g.is_null() {
+                setup_high_quality(g, scale);
+                draw(g);
+                GdipDeleteGraphics(g);
+            }
+            GdipDisposeImage(target_bmp as *mut _);
         }
     }
 
@@ -188,90 +215,99 @@ impl Drop for LayeredSurface {
     }
 }
 
-/// Decoded RGBA icon buffers + GDI+ `GpBitmap` handles for all 3 modes.
+struct MipLevel {
+    size: u32,
+    _pargb_buf: Vec<u8>,
+    bmp: *mut GpBitmap,
+}
+
+impl MipLevel {
+    fn from_pargb(size: u32, buf: Vec<u8>) -> Self {
+        let mut level = Self {
+            size,
+            _pargb_buf: buf,
+            bmp: ptr::null_mut(),
+        };
+        unsafe {
+            let mut b: *mut GpBitmap = ptr::null_mut();
+            GdipCreateBitmapFromScan0(
+                size as i32,
+                size as i32,
+                (size as i32) * 4,
+                PIXEL_FORMAT_32BPP_PARGB,
+                Some(level._pargb_buf.as_ptr()),
+                &mut b,
+            );
+            level.bmp = b;
+        }
+        level
+    }
+}
+
+impl Drop for MipLevel {
+    fn drop(&mut self) {
+        if !self.bmp.is_null() {
+            unsafe {
+                GdipDisposeImage(self.bmp as *mut _);
+            }
+        }
+    }
+}
+
+struct ModeMips {
+    mip_128: MipLevel,
+    mip_256: MipLevel,
+}
+
+impl ModeMips {
+    fn from_rgba_256_128(rgba_256: &[u8], rgba_128: &[u8]) -> Self {
+        Self {
+            mip_128: MipLevel::from_pargb(128, rgba_to_pargb(rgba_128)),
+            mip_256: MipLevel::from_pargb(256, rgba_to_pargb(rgba_256)),
+        }
+    }
+
+    fn pick(&self, target_physical_px: f32) -> (*mut GpBitmap, f32) {
+        if target_physical_px <= 128.0 {
+            (self.mip_128.bmp, self.mip_128.size as f32)
+        } else {
+            (self.mip_256.bmp, self.mip_256.size as f32)
+        }
+    }
+}
+
+/// Premultiplied Lanczos3 mipmap icon sets for all 3 modes (crisp downscaling & low RAM).
 pub struct IconSet {
-    _dictation_buf: Vec<u8>,
-    _translation_buf: Vec<u8>,
-    _ask_buf: Vec<u8>,
-    dictation_bmp: *mut GpBitmap,
-    translation_bmp: *mut GpBitmap,
-    ask_bmp: *mut GpBitmap,
+    dictation: ModeMips,
+    translation: ModeMips,
+    ask: ModeMips,
 }
 
 impl IconSet {
     pub fn load_embedded() -> Option<Self> {
-        let (w, h, rgba) = decode_png_rgba(BUTTON_PNG_BYTES)?;
-        let bgra_dict = rgba_to_bgra(&rgba);
-        let bgra_trans = tint_bgra_hsl(&bgra_dict, 122.0, 1.02, 0.96);
-        let bgra_ask = tint_bgra_hsl(&bgra_dict, 186.0, 1.04, 0.95);
+        let (w, h, rgba_src) = decode_png_rgba(BUTTON_PNG_BYTES)?;
+        // High-precision premultiplied Lanczos3 downsampling: 1254 -> 256 -> 128
+        let dict_256 = resample_lanczos3_rgba(&rgba_src, w, h, 256, 256);
+        let dict_128 = resample_lanczos3_rgba(&dict_256, 256, 256, 128, 128);
 
-        // Keep owned buffers alive for the lifetime of the GpBitmap (GdipCreateBitmapFromScan0 borrows scan0)
-        let mut set = Self {
-            _dictation_buf: bgra_dict,
-            _translation_buf: bgra_trans,
-            _ask_buf: bgra_ask,
-            dictation_bmp: ptr::null_mut(),
-            translation_bmp: ptr::null_mut(),
-            ask_bmp: ptr::null_mut(),
-        };
+        let trans_256 = tint_rgba_hsl(&dict_256, 122.0, 1.02, 0.96);
+        let trans_128 = tint_rgba_hsl(&dict_128, 122.0, 1.02, 0.96);
 
-        let stride = (w as i32) * 4;
-        unsafe {
-            let mut b1 = ptr::null_mut();
-            let mut b2 = ptr::null_mut();
-            let mut b3 = ptr::null_mut();
-            GdipCreateBitmapFromScan0(
-                w as i32,
-                h as i32,
-                stride,
-                PIXEL_FORMAT_32BPP_ARGB,
-                Some(set._dictation_buf.as_ptr()),
-                &mut b1,
-            );
-            GdipCreateBitmapFromScan0(
-                w as i32,
-                h as i32,
-                stride,
-                PIXEL_FORMAT_32BPP_ARGB,
-                Some(set._translation_buf.as_ptr()),
-                &mut b2,
-            );
-            GdipCreateBitmapFromScan0(
-                w as i32,
-                h as i32,
-                stride,
-                PIXEL_FORMAT_32BPP_ARGB,
-                Some(set._ask_buf.as_ptr()),
-                &mut b3,
-            );
-            set.dictation_bmp = b1;
-            set.translation_bmp = b2;
-            set.ask_bmp = b3;
-        }
-        Some(set)
+        let ask_256 = tint_rgba_hsl(&dict_256, 186.0, 1.04, 0.95);
+        let ask_128 = tint_rgba_hsl(&dict_128, 186.0, 1.04, 0.95);
+
+        Some(Self {
+            dictation: ModeMips::from_rgba_256_128(&dict_256, &dict_128),
+            translation: ModeMips::from_rgba_256_128(&trans_256, &trans_128),
+            ask: ModeMips::from_rgba_256_128(&ask_256, &ask_128),
+        })
     }
 
-    pub fn bitmap_for(&self, mode: WorkMode) -> *mut GpBitmap {
+    pub fn pick_bitmap(&self, mode: WorkMode, target_physical_px: f32) -> (*mut GpBitmap, f32) {
         match mode {
-            WorkMode::Dictation => self.dictation_bmp,
-            WorkMode::Translation => self.translation_bmp,
-            WorkMode::AskAnything => self.ask_bmp,
-        }
-    }
-}
-
-impl Drop for IconSet {
-    fn drop(&mut self) {
-        unsafe {
-            if !self.dictation_bmp.is_null() {
-                GdipDisposeImage(self.dictation_bmp as *mut _);
-            }
-            if !self.translation_bmp.is_null() {
-                GdipDisposeImage(self.translation_bmp as *mut _);
-            }
-            if !self.ask_bmp.is_null() {
-                GdipDisposeImage(self.ask_bmp as *mut _);
-            }
+            WorkMode::Dictation => self.dictation.pick(target_physical_px),
+            WorkMode::Translation => self.translation.pick(target_physical_px),
+            WorkMode::AskAnything => self.ask.pick(target_physical_px),
         }
     }
 }
@@ -311,27 +347,161 @@ fn decode_png_rgba(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     Some((info.width, info.height, rgba))
 }
 
-fn rgba_to_bgra(rgba: &[u8]) -> Vec<u8> {
+#[inline]
+fn sinc(x: f64) -> f64 {
+    if x.abs() < 1e-8 {
+        1.0
+    } else {
+        let px = std::f64::consts::PI * x;
+        px.sin() / px
+    }
+}
+
+#[inline]
+fn lanczos3(x: f64) -> f64 {
+    let ax = x.abs();
+    if ax >= 3.0 {
+        0.0
+    } else {
+        sinc(ax) * sinc(ax / 3.0)
+    }
+}
+
+/// Separable premultiplied-alpha Lanczos3 resampler (straight RGBA -> straight RGBA).
+fn resample_lanczos3_rgba(src_rgba: &[u8], sw: u32, sh: u32, dw: u32, dh: u32) -> Vec<u8> {
+    let sw = sw as usize;
+    let sh = sh as usize;
+    let dw = dw as usize;
+    let dh = dh as usize;
+
+    let mut src_pm = vec![0.0f32; sw * sh * 4];
+    for i in 0..(sw * sh) {
+        let a = src_rgba[i * 4 + 3] as f32 / 255.0;
+        src_pm[i * 4] = (src_rgba[i * 4] as f32 / 255.0) * a;
+        src_pm[i * 4 + 1] = (src_rgba[i * 4 + 1] as f32 / 255.0) * a;
+        src_pm[i * 4 + 2] = (src_rgba[i * 4 + 2] as f32 / 255.0) * a;
+        src_pm[i * 4 + 3] = a;
+    }
+
+    // Horizontal pass: sw x sh -> dw x sh
+    let mut tmp = vec![0.0f32; dw * sh * 4];
+    let scale_x = (sw as f64) / (dw as f64);
+    let support_x = 3.0 * scale_x.max(1.0);
+    let inv_scale_x = 1.0 / scale_x.max(1.0);
+    let mut weights = Vec::with_capacity(64);
+
+    for dx in 0..dw {
+        let center = (dx as f64 + 0.5) * scale_x - 0.5;
+        let left = (center - support_x).floor().max(0.0) as usize;
+        let right = ((center + support_x).ceil() as isize).min((sw - 1) as isize).max(0) as usize;
+        weights.clear();
+        let mut wsum = 0.0;
+        for sx in left..=right {
+            let w = lanczos3((sx as f64 - center) * inv_scale_x);
+            weights.push(w as f32);
+            wsum += w;
+        }
+        if wsum > 0.0 {
+            let inv = (1.0 / wsum) as f32;
+            for w in &mut weights {
+                *w *= inv;
+            }
+        }
+        for y in 0..sh {
+            let mut r = 0.0f32;
+            let mut g = 0.0f32;
+            let mut b = 0.0f32;
+            let mut a = 0.0f32;
+            let row = y * sw * 4;
+            for (i, &w) in weights.iter().enumerate() {
+                let idx = row + (left + i) * 4;
+                r += src_pm[idx] * w;
+                g += src_pm[idx + 1] * w;
+                b += src_pm[idx + 2] * w;
+                a += src_pm[idx + 3] * w;
+            }
+            let out = (y * dw + dx) * 4;
+            tmp[out] = r;
+            tmp[out + 1] = g;
+            tmp[out + 2] = b;
+            tmp[out + 3] = a;
+        }
+    }
+
+    // Vertical pass: dw x sh -> dw x dh
+    let mut out_rgba = vec![0u8; dw * dh * 4];
+    let scale_y = (sh as f64) / (dh as f64);
+    let support_y = 3.0 * scale_y.max(1.0);
+    let inv_scale_y = 1.0 / scale_y.max(1.0);
+
+    for dy in 0..dh {
+        let center = (dy as f64 + 0.5) * scale_y - 0.5;
+        let top = (center - support_y).floor().max(0.0) as usize;
+        let bot = ((center + support_y).ceil() as isize).min((sh - 1) as isize).max(0) as usize;
+        weights.clear();
+        let mut wsum = 0.0;
+        for sy in top..=bot {
+            let w = lanczos3((sy as f64 - center) * inv_scale_y);
+            weights.push(w as f32);
+            wsum += w;
+        }
+        if wsum > 0.0 {
+            let inv = (1.0 / wsum) as f32;
+            for w in &mut weights {
+                *w *= inv;
+            }
+        }
+        for x in 0..dw {
+            let mut r = 0.0f32;
+            let mut g = 0.0f32;
+            let mut b = 0.0f32;
+            let mut a = 0.0f32;
+            for (i, &w) in weights.iter().enumerate() {
+                let idx = ((top + i) * dw + x) * 4;
+                r += tmp[idx] * w;
+                g += tmp[idx + 1] * w;
+                b += tmp[idx + 2] * w;
+                a += tmp[idx + 3] * w;
+            }
+            let a = a.clamp(0.0, 1.0);
+            let out = (dy * dw + x) * 4;
+            if a <= 1e-4 {
+                out_rgba[out..out + 4].fill(0);
+            } else {
+                out_rgba[out] = ((r / a).clamp(0.0, 1.0) * 255.0).round() as u8;
+                out_rgba[out + 1] = ((g / a).clamp(0.0, 1.0) * 255.0).round() as u8;
+                out_rgba[out + 2] = ((b / a).clamp(0.0, 1.0) * 255.0).round() as u8;
+                out_rgba[out + 3] = (a * 255.0).round() as u8;
+            }
+        }
+    }
+
+    out_rgba
+}
+
+/// Converts straight RGBA to GDI+ premultiplied BGRA (`PixelFormat32bppPARGB`).
+fn rgba_to_pargb(rgba: &[u8]) -> Vec<u8> {
     let mut out = vec![0u8; rgba.len()];
     for (dst, src) in out.chunks_exact_mut(4).zip(rgba.chunks_exact(4)) {
-        dst[0] = src[2]; // B
-        dst[1] = src[1]; // G
-        dst[2] = src[0]; // R
+        let a = src[3] as u16;
+        dst[0] = ((src[2] as u16 * a + 127) / 255) as u8; // B * A
+        dst[1] = ((src[1] as u16 * a + 127) / 255) as u8; // G * A
+        dst[2] = ((src[0] as u16 * a + 127) / 255) as u8; // R * A
         dst[3] = src[3]; // A
     }
     out
 }
 
-fn tint_bgra_hsl(src: &[u8], hue_shift_deg: f32, sat_scale: f32, lit_scale: f32) -> Vec<u8> {
+fn tint_rgba_hsl(src: &[u8], hue_shift_deg: f32, sat_scale: f32, lit_scale: f32) -> Vec<u8> {
     let mut out = src.to_vec();
     for px in out.chunks_exact_mut(4) {
         let a = px[3];
         if a == 0 {
             continue;
         }
-        let b = px[0] as f32 / 255.0;
+        let r = px[0] as f32 / 255.0;
         let g = px[1] as f32 / 255.0;
-        let r = px[2] as f32 / 255.0;
+        let b = px[2] as f32 / 255.0;
 
         let max = r.max(g).max(b);
         let min = r.min(g).min(b);
@@ -362,9 +532,9 @@ fn tint_bgra_hsl(src: &[u8], hue_shift_deg: f32, sat_scale: f32, lit_scale: f32)
         let new_lit = (l * lit_scale).clamp(0.0, 1.0);
 
         let (nr, ng, nb) = hsl_to_rgb(new_hue, new_sat, new_lit);
-        px[0] = (nb * 255.0).round().clamp(0.0, 255.0) as u8;
+        px[0] = (nr * 255.0).round().clamp(0.0, 255.0) as u8;
         px[1] = (ng * 255.0).round().clamp(0.0, 255.0) as u8;
-        px[2] = (nr * 255.0).round().clamp(0.0, 255.0) as u8;
+        px[2] = (nb * 255.0).round().clamp(0.0, 255.0) as u8;
     }
     out
 }
@@ -424,7 +594,7 @@ fn setup_high_quality(g: *mut GpGraphics, scale: f32) {
     }
 }
 
-/// Renders the desktop floating button (soft shadow + tinted icon + `译`/`问` badge).
+/// Renders the desktop floating button (silky radial shadow + Lanczos3 mipmap icon + `译`/`问` badge).
 pub fn render_float_button(
     surface: &mut LayeredSurface,
     logical_canvas: f32,
@@ -433,32 +603,57 @@ pub fn render_float_button(
     mode: WorkMode,
     icons: Option<&IconSet>,
 ) {
-    surface.clear();
-    unsafe {
-        let mut g: *mut GpGraphics = ptr::null_mut();
-        if GdipCreateFromHDC(surface.hdc, &mut g).0 != 0 || g.is_null() {
-            return;
-        }
-        setup_high_quality(g, scale);
-
+    let target_phys_px = visual_size * scale;
+    surface.with_graphics(scale, |g| unsafe {
         let cx = logical_canvas / 2.0;
         let cy = logical_canvas / 2.0;
 
-        // 1. Soft radial shadow
+        // 1. Soft radial shadow (true PARGB compositing!)
         let shadow_color = match mode {
             WorkMode::Translation => argb(68, 16, 42, 82),
             WorkMode::AskAnything => argb(68, 46, 18, 86),
             WorkMode::Dictation => argb(68, 25, 40, 18),
         };
         let radius = (visual_size / 2.0 - 4.0).max(12.0);
-        draw_radial_shadow(g, cx - radius, cy - radius + 3.0, radius * 2.0, radius * 2.0, shadow_color, 0.45);
+        draw_radial_shadow(
+            g,
+            cx - radius,
+            cy - radius + 3.0,
+            radius * 2.0,
+            radius * 2.0,
+            shadow_color,
+            0.45,
+        );
 
-        // 2. Main icon
-        let bmp = icons.map(|s| s.bitmap_for(mode)).unwrap_or(ptr::null_mut());
-        if !bmp.is_null() {
+        // 2. Main icon from nearest Lanczos3 mipmap with WrapModeTileFlipXY (zero edge dark halo!)
+        let picked = icons.map(|s| s.pick_bitmap(mode, target_phys_px));
+        if let Some((bmp, src_sz)) = picked.filter(|(b, _)| !b.is_null()) {
             let x = cx - visual_size / 2.0;
             let y = cy - visual_size / 2.0;
-            GdipDrawImageRect(g, bmp as *mut _, x, y, visual_size, visual_size);
+            let mut attr: *mut GpImageAttributes = ptr::null_mut();
+            GdipCreateImageAttributes(&mut attr);
+            if !attr.is_null() {
+                GdipSetImageAttributesWrapMode(attr, WrapModeTileFlipXY, 0, BOOL(0));
+            }
+            GdipDrawImageRectRect(
+                g,
+                bmp as *mut _,
+                x,
+                y,
+                visual_size,
+                visual_size,
+                0.0,
+                0.0,
+                src_sz,
+                src_sz,
+                UnitPixel,
+                attr,
+                0,
+                ptr::null_mut(),
+            );
+            if !attr.is_null() {
+                GdipDisposeImageAttributes(attr);
+            }
         } else {
             let fallback_color = match mode {
                 WorkMode::Translation => argb(255, 46, 125, 232),
@@ -508,9 +703,7 @@ pub fn render_float_button(
             }
             WorkMode::Dictation => {}
         }
-
-        GdipDeleteGraphics(g);
-    }
+    });
 }
 
 unsafe fn draw_radial_shadow(
@@ -599,7 +792,6 @@ unsafe fn draw_mode_badge(
         GdipDeletePen(pen);
     }
 
-    // Vector glyph outline centered strictly by actual ink bounds
     let family = create_ui_font_family();
     if !family.is_null() {
         let mut fmt: *mut GpStringFormat = ptr::null_mut();
@@ -660,23 +852,15 @@ pub fn render_countdown_ring(
     progress: f64,
     mode: WorkMode,
 ) {
-    surface.clear();
     let p = progress.clamp(0.0, 1.0) as f32;
     let (ar, ag, ab) = mode.ring_accent_rgb();
 
-    unsafe {
-        let mut g: *mut GpGraphics = ptr::null_mut();
-        if GdipCreateFromHDC(surface.hdc, &mut g).0 != 0 || g.is_null() {
-            return;
-        }
-        setup_high_quality(g, scale);
-
+    surface.with_graphics(scale, |g| unsafe {
         let cx = logical_canvas / 2.0;
         let cy = logical_canvas / 2.0;
         let disc_d = 30.0f32;
         let disc_r = disc_d / 2.0;
 
-        // Subtle drop shadow
         draw_radial_shadow(
             g,
             cx - disc_r - 1.5,
@@ -687,7 +871,6 @@ pub fn render_countdown_ring(
             0.55,
         );
 
-        // Dark circular disc (#181818 @ 96.5% alpha, matching talpo)
         let mut disc_br: *mut GpSolidFill = ptr::null_mut();
         GdipCreateSolidFill(argb(246, 24, 24, 24), &mut disc_br);
         if !disc_br.is_null() {
@@ -702,15 +885,20 @@ pub fn render_countdown_ring(
             GdipDeleteBrush(disc_br as *mut GpBrush);
         }
 
-        // Subtle outer rim
         let mut rim_pen: *mut GpPen = ptr::null_mut();
         GdipCreatePen1(argb(38, 255, 255, 255), 0.85, UnitPixel, &mut rim_pen);
         if !rim_pen.is_null() {
-            GdipDrawEllipse(g, rim_pen, cx - disc_r + 0.5, cy - disc_r + 0.5, disc_d - 1.0, disc_d - 1.0);
+            GdipDrawEllipse(
+                g,
+                rim_pen,
+                cx - disc_r + 0.5,
+                cy - disc_r + 0.5,
+                disc_d - 1.0,
+                disc_d - 1.0,
+            );
             GdipDeletePen(rim_pen);
         }
 
-        // Track ring (radius 10, width 2.2)
         let arc_r = 10.0f32;
         let arc_d = arc_r * 2.0;
         let mut track_pen: *mut GpPen = ptr::null_mut();
@@ -720,21 +908,18 @@ pub fn render_countdown_ring(
             GdipDeletePen(track_pen);
         }
 
-        // Smooth clockwise progress arc from 12 o'clock (-90 deg)
         let sweep = (360.0 * p).max(1.0);
         let mut arc_pen: *mut GpPen = ptr::null_mut();
         GdipCreatePen1(argb(255, ar, ag, ab), 2.2, UnitPixel, &mut arc_pen);
         if !arc_pen.is_null() {
-            GdipSetPenLineCap197819(arc_pen, LineCapRound, LineCapRound, windows::Win32::Graphics::GdiPlus::DashCapRound);
+            GdipSetPenLineCap197819(arc_pen, LineCapRound, LineCapRound, DashCapRound);
             GdipDrawArc(g, arc_pen, cx - arc_r, cy - arc_r, arc_d, arc_d, -90.0, sweep);
             GdipDeletePen(arc_pen);
         }
-
-        GdipDeleteGraphics(g);
-    }
+    });
 }
 
-/// Measures and renders a crisp rounded toast pill for notifications/warnings near the float button.
+/// Measures a rounded toast pill in logical pixels.
 pub fn measure_toast_logical(text: &str) -> (f32, f32) {
     let mut result = (160.0f32, 34.0f32);
     unsafe {
@@ -801,14 +986,7 @@ pub fn render_toast(
     text: &str,
     is_warning: bool,
 ) {
-    surface.clear();
-    unsafe {
-        let mut g: *mut GpGraphics = ptr::null_mut();
-        if GdipCreateFromHDC(surface.hdc, &mut g).0 != 0 || g.is_null() {
-            return;
-        }
-        setup_high_quality(g, scale);
-
+    surface.with_graphics(scale, |g| unsafe {
         let pad = 2.0f32;
         let rw = (logical_w - pad * 2.0).max(12.0);
         let rh = (logical_h - pad * 2.0).max(12.0);
@@ -882,15 +1060,10 @@ pub fn render_toast(
             }
             GdipDeleteFontFamily(family);
         }
-
-        GdipDeleteGraphics(g);
-    }
+    });
 }
 
 unsafe fn create_rounded_rect_path(x: f32, y: f32, w: f32, h: f32, r: f32) -> *mut GpPath {
-    use windows::Win32::Graphics::GdiPlus::GdipAddPathArc;
-    use windows::Win32::Graphics::GdiPlus::GdipClosePathFigure;
-
     let mut path: *mut GpPath = ptr::null_mut();
     GdipCreatePath(FillModeAlternate, &mut path);
     if path.is_null() {
@@ -920,12 +1093,6 @@ unsafe fn create_ui_font_family() -> *mut GpFontFamily {
     fam
 }
 
-// Keep unused GDI+ imports clean if needed.
-#[allow(dead_code)]
-fn _suppress_unused() {
-    let _ = (GdipBitmapUnlockBits, GdipCloneBitmapAreaI);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -934,15 +1101,18 @@ mod tests {
     fn renders_float_button_ring_and_toast_via_gdiplus() {
         let _gdip = GdiplusGuard::init().expect("GdiplusStartup must succeed");
         let icons = IconSet::load_embedded().expect("Embedded button.png must decode");
-        assert!(!icons.bitmap_for(WorkMode::Dictation).is_null());
-        assert!(!icons.bitmap_for(WorkMode::Translation).is_null());
-        assert!(!icons.bitmap_for(WorkMode::AskAnything).is_null());
+        assert!(!icons.pick_bitmap(WorkMode::Dictation, 74.0).0.is_null());
+        assert!(!icons.pick_bitmap(WorkMode::Translation, 147.0).0.is_null());
+        assert!(!icons.pick_bitmap(WorkMode::AskAnything, 74.0).0.is_null());
 
-        // 1. Float button in all 3 modes
         let mut btn_surf = LayeredSurface::new(104, 104).expect("DIB surface must allocate");
         for mode in [WorkMode::Dictation, WorkMode::Translation, WorkMode::AskAnything] {
             render_float_button(&mut btn_surf, 104.0, 1.0, 42.0, mode, Some(&icons));
-            assert_eq!(btn_surf.alpha_at(0, 0), 0, "Corner must remain click-through transparent");
+            assert_eq!(
+                btn_surf.alpha_at(0, 0),
+                0,
+                "Corner must remain click-through transparent"
+            );
             assert!(
                 btn_surf.alpha_at(52, 52) > 200,
                 "Center of {:?} button must be opaque",
@@ -950,13 +1120,11 @@ mod tests {
             );
         }
 
-        // 2. Countdown ring
         let mut ring_surf = LayeredSurface::new(36, 36).expect("Ring surface must allocate");
         render_countdown_ring(&mut ring_surf, 36.0, 1.0, 0.65, WorkMode::Dictation);
-        assert_eq!(ring_surf.alpha_at(0, 0), 0, "Ring corner must remain transparent");
-        assert!(ring_surf.alpha_at(18, 18) > 220, "Ring dark disc center must be opaque");
+        assert_eq!(ring_surf.alpha_at(0, 0), 0);
+        assert!(ring_surf.alpha_at(18, 18) > 220);
 
-        // 3. Chinese toast
         let (tw, th) = measure_toast_logical("已切换为翻译（右 Alt + 右 Shift）");
         assert!(tw >= 100.0 && th >= 30.0);
         let mut toast_surf =
