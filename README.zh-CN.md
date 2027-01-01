@@ -2,49 +2,72 @@
 
 [English](./README.md) | **简体中文**
 
-轻量级 Windows 桌面悬浮按钮，为 **Typeless** 提供不抢焦点的点击式语音控制与多模式快速切换。零第三方依赖，仅依赖系统自带的 `.NET Framework 4.x` 即可一键编译为单文件可执行程序。
+轻量级纯 **Rust** 原生 Windows 桌面悬浮按钮与输入框长按语音控制器，为 **Typeless** 提供不抢焦点的点击/长按语音输入、多模式切换与自动回焦体验。单文件独立 `TypelessFloat.exe`，零外部运行时依赖。
 
 ## 核心特性
 
-- **不抢占输入框焦点**：基于 `WS_EX_NOACTIVATE` + `UpdateLayeredWindow` 透明分层窗口实现，点击悬浮球时键盘光标保持留在原输入窗口中，且透明边缘自动点击穿透。
-- **三种模式右键一键切换**（自动从 `%AppData%\Typeless.exe\app-settings.json` 同步快捷键）：
+- **可自定义输入框启动手势**（交互手感参考 `2252scyii/talpo`）：
+  - 在桌面悬浮球右键菜单点击 **「手势设置…」** 打开原生设置小窗，自由选择 **鼠标左键 / 鼠标右键** × **长按（`0.3s ~ 3.0s` 任意调节，默认 `1.0 秒`）/ 双击**，菜单中也保留一键启用/关闭总开关。
+  - 在任意可输入文字的地方（原生输入框、浏览器 `<input>`/`<textarea>`/`contenteditable`、VS Code、微信/飞书/Telegram 以及**密码框**）均可触发，启动后松手解放双手说话。
+  - **防闪烁与防误弹菜单**：长按前段静默不闪烁、移动超 `9px` 立即取消保护划词选字；右键长按达标后自动拦截右键抬起不弹菜单；右键双击在输入框外零延迟，框内静默启动不弹菜单。
+  - **极简光标进度环**：长按期间在光标旁显示 `talpo` 风格深色圆形进度环（圆弧颜色跟随当前模式），满格触发瞬间立刻收起，不弹多余气泡。
+- **任意位置双击左键结束 + 自动回焦原输入框**：
+  - 长按输入框与点击悬浮球启动统一生效；鼠标结束方式严格仅限 **「屏幕任意位置双击左键」** 与 **「单击桌面悬浮球」**。
+  - 录音期间可自由单击切换其他软件窗口、浏览器标签页、滚轮翻查资料或右键操作，均不会误停录音。
+  - 双击结束时放行第 1 下、**静默拦截第 2 下**（不选词、不误打开文件），并自动把焦点切回一开始启动时的**原窗口 → 原浏览器标签页 → 原输入框**，再发送停止快捷键让文字精准落回原处。
+- **选中文字语音覆盖（纯鼠标无键盘纠错）**：
+  - 在输入框里先鼠标拖选/双击选中不想要的文字，再长按左键或点击悬浮球启动语音输入，系统会自动快照并恢复选区高亮（UIA3 `TextPattern` + Win32 `EM_GETSEL`/`EM_SETSEL` 双重兜底），新语音内容直接覆盖替换旧文字；若选完反悔并普通单击取消选中，快照同步清空不会误删。
+- **不抢焦点的桌面悬浮球与三模式切换**（自动从 `%AppData%\Typeless.exe\app-settings.json` 同步快捷键）：
   - **听写模式**（`dictationMode`，默认 `Ctrl + Alt`）：青柠绿图标
   - **翻译模式**（`translationMode`，默认 `右 Alt + 右 Shift`）：天蓝色图标 + `译` 角标
   - **询问任何问题**（`askAnythingMode`，默认 `右 Alt + Space`）：紫罗兰图标 + `问` 角标
-- **麦克风状态闭环同步**：读取 Windows 麦克风隐私状态注册表实时确认 Typeless 是否真正开始/结束录音，支持超时自动重试一次、外部快捷键停止同步及 10 分钟防忘关自动停止。
-- **右侧扩展修饰键精准模拟**：通过 `MapVirtualKey(..., MAPVK_VK_TO_VSC_EX)` 正确附带 `KEYEVENTF_EXTENDEDKEY`，准确触发 `RightAlt` / `RightCtrl` 及 `RightAlt + Space` 等组合键。
-- **右键实用工具**：
-  - 重新读取 Typeless 快捷键
-  - **跳过新手配置**：一键关闭 Typeless、备份并将本地 `app-onboarding.json` 标记为已完成，然后自动重启 Typeless，适合切换新账号时免重复走引导页。
-- **多屏高 DPI 与记忆状态**：支持 `PerMonitorV2` 缩放、自由拖动贴边限位，自动保存悬浮位置与当前模式至 `%AppData%\TypelessFloat\`。
+- **麦克风状态闭环 & 实用工具**：
+  - 读取 Windows 麦克风隐私状态注册表确认启动/结束，支持超时自动重试一次、外部停止同步及 10 分钟防忘关自动停止。
+  - 右键提供「重新读取 Typeless 快捷键」与「跳过新手配置」。
+  - 原生 `PerMonitorV2` 多屏高 DPI，自动保存悬浮位置、模式与长按配置至 `%AppData%\TypelessFloat\`。
 
 ## 使用方法
 
 ### 方式一：直接下载运行
-前往本仓库右侧的 **[Releases](../../releases)** 页面下载最新版 `TypelessFloat.exe`，双击运行即可：
-- **左键单击**：开始 / 结束当前模式的语音输入（录音时图标平滑放大）
-- **左键拖动**：自由调整悬浮球位置
-- **右键单击**：切换听写 / 翻译 / 询问模式、重载快捷键、跳过新手配置或退出
+前往 **[Releases](../../releases)** 下载最新版 `TypelessFloat.exe`，双击运行即可：
+- **在输入框内触发启动手势（默认左键长按 `1.0 秒`，可自定义）**：启动当前模式语音输入，松手继续说话
+- **屏幕任意位置双击左键** 或 **单击悬浮球**：自动切回原输入框与原选区并结束录音
+- **左键拖动悬浮球**：自由调整位置并自动记忆
+- **右键单击悬浮球**：切换听写 / 翻译 / 询问模式、一键开关或打开「手势设置…」自定义左/右键与长按/双击、重载快捷键、跳过新手配置或退出
 
 ### 方式二：从源码自行编译
-无需安装 Visual Studio，在 Windows 10/11 上直接运行根目录的构建脚本即可（调用系统自带 `.NET Framework 4.x` 的 `csc.exe`）：
+安装 Rust 工具链（`stable-x86_64-pc-windows-gnu` 自带链接器，无需 Visual Studio），在根目录直接运行：
 
 ```bat
 build.bat
 ```
 
-编译完成后会在当前目录生成单文件 `TypelessFloat.exe`。
+编译完成后会在根目录生成零外部依赖的单文件 `TypelessFloat.exe`。
 
 ## 项目结构
 
 ```text
-├── build.bat            # .NET Framework 4.x 一键单文件编译脚本
-├── src/
-│   ├── FloatButton.cs   # 核心实现（悬浮窗、快捷键同步、状态机、三模式图标渲染、跳过引导）
+├── Cargo.toml           # Rust 工程配置（windows 0.58, serde_json, png）
+├── build.rs             # 纯 Rust COFF .rsrc 生成器（内嵌 app.ico 与 app.manifest）
+├── build.bat            # 一键 Release 编译脚本
+├── assets/
+│   ├── button.png       # 悬浮按钮底图（编译期嵌入）
+│   ├── app.ico          # 应用图标
 │   └── app.manifest     # PerMonitorV2 DPI 感知与权限清单
-└── assets/
-    ├── button.png       # 悬浮按钮底图（内嵌编译为资源）
-    └── app.ico          # 应用图标
+└── src/
+    ├── main.rs          # 程序入口、单实例互斥体、PerMonitorV2 高 DPI
+    ├── app.rs           # 悬浮球主窗体、三模式状态机、原生右键菜单
+    ├── uia.rs           # 独立 MTA 线程 UIA3 探测、浏览器标签抓取、回焦与选区恢复
+    ├── gesture.rs       # 长按与双击停止纯状态机及单元测试
+    ├── hooks.rs         # 零阻塞 WH_MOUSE_LL / WH_KEYBOARD_LL 低级钩子
+    ├── render.rs        # GDI+ 渲染（三模式变色图标、角标、talpo 进度环、提示气泡）
+    ├── ring_overlay.rs  # 光标旁分层进度环窗口
+    ├── settings_dialog.rs # 原生 Win32 PerMonitorV2 手势设置小窗
+    ├── toast.rs         # 非激活轻提示气泡窗口
+    ├── shortcut.rs      # Typeless 快捷键同步与扩展键 SendInput 模拟
+    ├── mic_watcher.rs   # Windows 麦克风隐私注册表闭环监听
+    ├── onboarding.rs    # 一键跳过 Typeless 新手配置
+    └── config.rs        # 持久化配置与日志
 ```
 
 ## 注意事项

@@ -5,6 +5,10 @@
 *.log
 *.pdb
 
+# Rust build artifacts
+/target/
+Cargo.lock
+
 # IDE & build folders
 .vs/
 bin/
